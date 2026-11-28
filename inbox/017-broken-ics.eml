@@ -1,0 +1,33 @@
+From: Lena Fischer <lena@example.com>
+To: Night Clerk <clerk@example.com>
+Subject: Offsite venue calendar file
+Message-ID: <nc-017@example.com>
+Date: Mon, 30 Nov 2026 12:05:00 +0000
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============7986383004777506726=="
+
+--===============7986383004777506726==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 7bit
+
+Hi,
+
+The venue sent over the calendar file for the team offsite. It is
+attached - could you take a look when you get a chance?
+
+Thanks,
+Lena
+
+--===============7986383004777506726==
+Content-Type: text/calendar
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="invite.ics"
+MIME-Version: 1.0
+
+QkVHSU46VkNBTEVOREFSDQpWRVJTSU9OOjIuMA0KUFJPRElEOi0vL0V4YW1wbGUgVmVudWUvL0Jv
+b2tpbmcvL0VODQpCRUdJTjpWRVZFTlQNClVJRDogdmVudWUtYm9va2luZy00MTdAZXhhbXBsZS5j
+b20NCkRUU1RBTVA6MjAyNjExMzBUMDkwMDAwWg0KRFRTVEFSVDoyMDI2MTIwNVQxMDAwMDBaDQpE
+VEVORDoyMDI2MTIwNVQwOTAwMDBaDQpTVU1NQVJZOlRlYW0gb2Zmc2l0ZSB2ZW51ZSBob2xkDQpF
+TkQ6VkVWRU5UDQpFTkQ6VkNBTEVOREFSDQo=
+
+--===============7986383004777506726==--
