@@ -1,0 +1,24 @@
+{"ts": "2026-11-28T00:57:38.071251+00:00", "event": "run_started", "detail": {"run_id": "run-001", "mode": "mock"}}
+{"ts": "2026-11-28T00:57:38.074615+00:00", "event": "email_received", "detail": {"file": "001-meeting-ok.eml", "message_id": "<msg-001@example.com>", "from": "alice@example.com", "subject": "Project kickoff meeting"}}
+{"ts": "2026-11-28T00:57:38.074866+00:00", "event": "classified", "detail": {"message_id": "<msg-001@example.com>", "category": "meeting_request", "proposed_actions": ["book", "reply"], "confidence": 0.9, "reason": "meeting language with 2 proposed time(s)"}}
+{"ts": "2026-11-28T00:57:38.075561+00:00", "event": "booked", "detail": {"message_id": "<msg-001@example.com>", "event": {"id": "evt-003", "title": "Project kickoff meeting", "start": "2026-12-03T10:00:00", "end": "2026-12-03T11:00:00", "attendees": ["alice@example.com"], "source": "<msg-001@example.com>"}}}
+{"ts": "2026-11-28T00:57:38.075854+00:00", "event": "reply_written", "detail": {"message_id": "<msg-001@example.com>", "to": "alice@example.com", "file": "outbox/001-meeting-ok-reply.txt"}}
+{"ts": "2026-11-28T00:57:38.077252+00:00", "event": "email_received", "detail": {"file": "002-meeting-conflict.eml", "message_id": "<msg-002@example.org>", "from": "bob@example.org", "subject": "Design review session"}}
+{"ts": "2026-11-28T00:57:38.077337+00:00", "event": "classified", "detail": {"message_id": "<msg-002@example.org>", "category": "meeting_request", "proposed_actions": ["book", "reply"], "confidence": 0.9, "reason": "meeting language with 1 proposed time(s)"}}
+{"ts": "2026-11-28T00:57:38.077427+00:00", "event": "slot_conflict", "detail": {"message_id": "<msg-002@example.org>", "slot": {"start": "2026-12-02T10:00:00", "end": "2026-12-02T11:00:00"}, "conflicts_with": ["Weekly team standup"]}}
+{"ts": "2026-11-28T00:57:38.077464+00:00", "event": "queued_human", "detail": {"message_id": "<msg-002@example.org>", "reason": "all proposed times conflict with existing calendar events"}}
+{"ts": "2026-11-28T00:57:38.077493+00:00", "event": "reply_skipped", "detail": {"message_id": "<msg-002@example.org>", "reason": "item was queued for a human instead"}}
+{"ts": "2026-11-28T00:57:38.078640+00:00", "event": "email_received", "detail": {"file": "003-fyi-newsletter.eml", "message_id": "<msg-003@example.com>", "from": "newsletter@example.com", "subject": "Ops Weekly Newsletter #42"}}
+{"ts": "2026-11-28T00:57:38.078710+00:00", "event": "classified", "detail": {"message_id": "<msg-003@example.com>", "category": "fyi", "proposed_actions": ["digest"], "confidence": 0.9, "reason": "newsletter/broadcast markers present"}}
+{"ts": "2026-11-28T00:57:38.078784+00:00", "event": "digest_added", "detail": {"message_id": "<msg-003@example.com>"}}
+{"ts": "2026-11-28T00:57:38.081938+00:00", "event": "email_received", "detail": {"file": "004-spam.eml", "message_id": "<msg-004@lottery-winner.biz>", "from": "noreply@lottery-winner.biz", "subject": "CONGRATULATIONS! You have won the grand lottery jackpot!!"}}
+{"ts": "2026-11-28T00:57:38.082443+00:00", "event": "classified", "detail": {"message_id": "<msg-004@lottery-winner.biz>", "category": "spam", "proposed_actions": ["file"], "confidence": 0.95, "reason": "matches spam markers (prize/lottery wording)"}}
+{"ts": "2026-11-28T00:57:38.082563+00:00", "event": "filed", "detail": {"message_id": "<msg-004@lottery-winner.biz>", "to": "state/filed.json"}}
+{"ts": "2026-11-28T00:57:38.084280+00:00", "event": "email_received", "detail": {"file": "005-follow-up.eml", "message_id": "<msg-005@example.com>", "from": "carol@example.com", "subject": "Re: Invoice #1042 for October services"}}
+{"ts": "2026-11-28T00:57:38.084464+00:00", "event": "classified", "detail": {"message_id": "<msg-005@example.com>", "category": "follow_up", "proposed_actions": ["file"], "confidence": 0.9, "reason": "reply thread with follow-up markers"}}
+{"ts": "2026-11-28T00:57:38.085127+00:00", "event": "filed", "detail": {"message_id": "<msg-005@example.com>", "to": "state/followups.json"}}
+{"ts": "2026-11-28T00:57:38.086462+00:00", "event": "email_received", "detail": {"file": "006-ambiguous.eml", "message_id": "<msg-006@example.org>", "from": "dan@example.org", "subject": "Quick question"}}
+{"ts": "2026-11-28T00:57:38.086663+00:00", "event": "classified", "detail": {"message_id": "<msg-006@example.org>", "category": "ambiguous", "proposed_actions": ["queue_human"], "confidence": 0.4, "reason": "no rule matched confidently; a human should look at it"}}
+{"ts": "2026-11-28T00:57:38.086766+00:00", "event": "queued_human", "detail": {"message_id": "<msg-006@example.org>", "reason": "no rule matched confidently; a human should look at it"}}
+{"ts": "2026-11-28T00:57:38.087357+00:00", "event": "digest_written", "detail": {"items": 1}}
+{"ts": "2026-11-28T00:57:38.087385+00:00", "event": "run_finished", "detail": {"run_id": "run-001", "summary": {"booked": 1, "replies": 1, "filed": 2, "digest": 1, "queued": 2}}}
