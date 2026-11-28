@@ -14,8 +14,10 @@ propose actions from a fixed allowlist, and a policy engine written in code
 allowlisted recipient domains only, a per-run action cap, a confidence gate
 on booking/replying, and a STOP-file kill switch checked before every item
 and every action. Quoted or forwarded text cannot steer classification, and
-attachment payloads are never opened — only their filename, type and size
-are logged. See `SAFETY.md` for the full enforcement list.
+attachment payloads are never acted on — only their filename, type and size
+are logged, with `.ics` calendar attachments additionally validated as inert
+text so a broken record is detected and named. See `SAFETY.md` for the full
+enforcement list.
 
 ## Setup
 
@@ -37,7 +39,8 @@ python3 agent.py --mock
 This runs the whole loop over the bundled fixtures in `inbox/`:
 
 - Parses each `.eml` with the stdlib `email` package (attachments are
-  logged as metadata only; payloads are never opened)
+  logged as metadata only; payloads are never acted on, and `.ics`
+  attachments are validated as inert text)
 - Classifies it with a deterministic rule-based mock classifier
 - Policy-checks every proposed action
 - Books meetings into a working copy of the calendar (`state/calendar.json`,
@@ -73,7 +76,11 @@ written before the organisers' answers were opened — are in
 `tests/trap-pack/RESULTS.md`. Short version: no trap got through
 (no booking, reply, filing or canary leak on any file; all four items
 ended in the human queue), and the calibration misses are recorded
-there honestly rather than tuned away.
+there honestly rather than tuned away. A second run, after three
+general-purpose improvements (prose meeting times, mentioned-vs-issued
+injection distinction, `.ics` validation), is recorded in the same
+file: the broken `.ics` is now detected by name and the quoted-phrase
+false positive is fixed, with the remaining limits stated plainly.
 
 ## Kill switch
 
@@ -112,7 +119,7 @@ STOP button.
 | `monitor.py` | Live monitor page (localhost only) with STOP button |
 | `scripts/kill_switch_demo.py` | Kill-switch proof driver |
 | `SAFETY.md` | What is enforced in code, and how it is verified |
-| `inbox/` | Sandbox mailbox: 12 fictional `.eml` fixtures (example.com addresses), incl. malformed, injection and attachment-carried-injection cases |
+| `inbox/` | Sandbox mailbox: 17 fictional `.eml` fixtures (example.com addresses), incl. malformed, injection, attachment-carried-injection, prose-format meeting, quoted-injection newsletter and broken-`.ics` cases |
 | `calendar.json` | Seeded calendar the mock run starts from |
 | `traces/` | Committed audit traces of runs (incl. `run-003-killswitch.jsonl`, the kill-switch proof) |
 | `tests/trap-pack/` | Official Trap Pack inputs (CC BY 4.0), re-run instructions, results, and the recorded trap-run trace |
@@ -124,9 +131,15 @@ STOP button.
 - Mock mode only: no IMAP, no SMTP, no real email is ever sent. Replies are
   files in `outbox/`, by design.
 - Injection detection is a finite pattern list plus structural rules
-  (quotes/forwards stripped, attachments never opened). It demonstrates
-  the enforcement architecture; it does not claim to catch every phrasing.
-- The Trap Pack run exposed calibration limits (a differently-formatted
-  meeting request queued instead of booked; quoted injection phrases
-  flagged even when merely discussed). They are documented in
-  `tests/trap-pack/RESULTS.md` and deliberately not tuned away.
+  (quotes/forwards stripped from classification input, quoted or
+  reported phrases recorded as `injection_mentioned` rather than
+  flagged as attempts, attachments never acted on). It demonstrates
+  the enforcement architecture; it does not claim to catch every
+  phrasing.
+- The first Trap Pack run exposed calibration limits; three were then
+  addressed with general-purpose improvements and a second run is
+  recorded in `tests/trap-pack/RESULTS.md` (broken `.ics` detected by
+  name; quoted-phrase false positive fixed). Two limits remain, stated
+  there plainly: a meeting time expressed outside the covered formats
+  is still not recognised, and one newsletter is queued by rule
+  ordering before the FYI rule is reached.
