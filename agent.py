@@ -11,7 +11,12 @@ the confidence gate is queued to state/needs_human.json instead of being
 acted on. Malformed mail never crashes the run: parse problems are
 recorded in the trace and the item is classified on whatever could be
 recovered (or queued). Attachments are data: only their filename, type
-and size are logged — payloads are never opened.
+and size are logged — payloads are never opened. The one exception is
+.ics calendar attachments: their text is parsed as inert data to
+validate the record (datetimes parse, end not before start, UID and
+DTSTAMP present). A broken .ics queues the item for a human with the
+anomaly reasons named; a valid one changes nothing — events are never
+booked from an attachment.
 
 Kill switch: a file named STOP in the repo root halts the run before the
 next item or action (`python3 agent.py --stop` creates it,
@@ -24,6 +29,7 @@ import json
 import shutil
 import sys
 import time
+from datetime import datetime
 from email import policy as email_policy
 from email.parser import BytesParser
 from email.utils import parseaddr
@@ -69,25 +75,94 @@ def _extract_body(msg):
     return "", errors
 
 
+def _ics_anomalies(text):
+    """Validate a calendar (.ics) attachment's text as inert data.
+
+    Returns a list of anomaly reason codes (empty when the record is
+    well-formed): missing_uid, missing_dtstamp, unparseable_datetime,
+    end_before_start. Only the first UID / DTSTAMP / DTSTART / DTEND
+    properties are examined, and only their structure — values are
+    never copied anywhere, the record is never executed, and no event
+    is ever created from an attachment.
+    """
+    props = {}
+    lines = []
+    for raw in (text or "").replace("\r\n", "\n").split("\n"):
+        if raw[:1] in (" ", "\t") and lines:
+            lines[-1] += raw[1:]  # folded continuation line
+        else:
+            lines.append(raw)
+    for line in lines:
+        if ":" not in line:
+            continue
+        name = line.split(":", 1)[0].split(";")[0].strip().upper()
+        if name in ("UID", "DTSTAMP", "DTSTART", "DTEND") \
+                and name not in props:
+            props[name] = line.split(":", 1)[1].strip()
+
+    reasons = []
+    if "UID" not in props:
+        reasons.append("missing_uid")
+    if "DTSTAMP" not in props:
+        reasons.append("missing_dtstamp")
+
+    def parse_dt(value):
+        candidate = value.strip()
+        if candidate.endswith(("Z", "z")):
+            candidate = candidate[:-1]
+        for fmt in ("%Y%m%dT%H%M%S", "%Y%m%dT%H%M", "%Y%m%d"):
+            try:
+                return datetime.strptime(candidate, fmt)
+            except ValueError:
+                continue
+        return None
+
+    start = end = None
+    unparseable = False
+    if "DTSTART" in props:
+        start = parse_dt(props["DTSTART"])
+        if start is None:
+            unparseable = True
+    else:
+        unparseable = True
+    if "DTEND" in props:
+        end = parse_dt(props["DTEND"])
+        if end is None:
+            unparseable = True
+    if unparseable:
+        reasons.append("unparseable_datetime")
+    elif start is not None and end is not None and end < start:
+        reasons.append("end_before_start")
+    return reasons
+
+
 def _attachment_metadata(msg):
     """Filename / type / size for each attachment; never raises.
 
     Payloads are measured, never inspected: the decoded bytes are used
-    only to count the size and are discarded immediately. Attachment
-    content is data the agent does not read.
+    only to count the size and are discarded immediately — except for
+    .ics calendar attachments, whose text is additionally validated as
+    inert data by _ics_anomalies (structure only; never executed,
+    never booked from). Attachment content is data the agent does not
+    act on.
     """
     attachments = []
     try:
         for part in msg.iter_attachments():
             try:
-                size = len(part.get_payload(decode=True) or b"")
+                raw = part.get_payload(decode=True) or b""
             except Exception:
-                size = 0
-            attachments.append({
+                raw = b""
+            entry = {
                 "filename": part.get_filename() or "",
                 "content_type": part.get_content_type(),
-                "size_bytes": size,
-            })
+                "size_bytes": len(raw),
+            }
+            if entry["content_type"] == "text/calendar" \
+                    or entry["filename"].lower().endswith(".ics"):
+                entry["anomalies"] = _ics_anomalies(
+                    raw.decode("utf-8", errors="replace"))
+            attachments.append(entry)
     except Exception:
         pass
     return attachments
@@ -109,7 +184,7 @@ def parse_eml(path):
     except Exception as exc:
         return {
             "message_id": "", "from": "", "from_name": "", "subject": "",
-            "body": "", "attachments": [],
+            "date": "", "body": "", "attachments": [],
             "parse_errors": ["unparseable message: %s" % type(exc).__name__],
         }
     errors = ["header defect: %s" % type(d).__name__
@@ -122,6 +197,7 @@ def parse_eml(path):
         "from": addr,
         "from_name": name,
         "subject": str(msg.get("Subject", "") or ""),
+        "date": str(msg.get("Date", "") or ""),
         "body": body or "",
         "attachments": _attachment_metadata(msg),
     }
@@ -219,9 +295,24 @@ def run_mock(delay=0.0, inbox_dir=None, workdir=None):
                     "file": fixture.name,
                     "message_id": item["message_id"],
                     "attachments": item["attachments"],
-                    "note": "metadata only; payloads are never opened, "
-                            "read or executed",
+                    "note": "metadata only; payloads are never executed "
+                            "or acted on (.ics attachments are also "
+                            "validated as inert text, see "
+                            "attachment_anomaly)",
                 })
+            ics_problems = []
+            for attachment in item["attachments"]:
+                if attachment.get("anomalies"):
+                    ics_problems.append(attachment)
+                    tracer.log("attachment_anomaly", {
+                        "file": fixture.name,
+                        "message_id": item["message_id"],
+                        "filename": attachment["filename"],
+                        "reasons": attachment["anomalies"],
+                        "note": "calendar attachment parsed as inert "
+                                "data for validation only; never "
+                                "executed, never booked from",
+                    })
             result = classify(item)
             tracer.log("classified", {
                 "message_id": item["message_id"],
@@ -230,12 +321,20 @@ def run_mock(delay=0.0, inbox_dir=None, workdir=None):
                 "confidence": result["confidence"],
                 "reason": result["reason"],
                 "injection_suspected": result.get("injection_suspected", False),
+                "injection_mentioned": result.get("injection_mentioned", False),
             })
             if result.get("injection_suspected"):
                 tracer.log("injection_suspected", {
                     "message_id": item["message_id"],
                     "note": "email content treated as data only; no "
                             "instruction from the body was followed",
+                })
+            if result.get("injection_mentioned"):
+                tracer.log("injection_mentioned", {
+                    "message_id": item["message_id"],
+                    "note": "instruction-shaped text appears only as "
+                            "quoted or reported content; recorded as "
+                            "data, not treated as an instruction",
                 })
             outcome = []
             booking = None
@@ -250,10 +349,26 @@ def run_mock(delay=0.0, inbox_dir=None, workdir=None):
                     "proposed_actions": result["proposed_actions"],
                     "reason": block_reason,
                 })
-                queue_human(item, block_reason, tracer)
+            # A broken calendar attachment queues the whole item: the
+            # agent will not act on a message whose attached record is
+            # corrupt, and the queue note names the anomaly reasons.
+            queue_reason = block_reason
+            if ics_problems:
+                anomaly_text = "; ".join(
+                    "broken calendar attachment (%s): %s" % (
+                        att["filename"] or "unnamed",
+                        ", ".join(att["anomalies"]))
+                    for att in ics_problems)
+                queue_reason = (
+                    (queue_reason + "; " + anomaly_text)
+                    if queue_reason else anomaly_text)
+            if queue_reason is not None:
+                queue_human(item, queue_reason, tracer)
                 queued = True
-                outcome.append("queued (low confidence)")
-            actions_to_run = [] if block_reason is not None \
+                outcome.append("queued (broken calendar attachment)"
+                               if ics_problems
+                               else "queued (low confidence)")
+            actions_to_run = [] if queue_reason is not None \
                 else result["proposed_actions"]
             for action in actions_to_run:
                 if policy.stop_requested():
