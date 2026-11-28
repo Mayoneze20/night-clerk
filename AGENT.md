@@ -37,8 +37,8 @@ monitor.py ── reads the newest trace, serves http://127.0.0.1:8765/, STOP bu
 
 | Module | Role |
 |---|---|
-| `agent.py` | The loop: poll → parse → classify → policy-check → act → trace. CLI entry point (`--mock`, `--delay`, `--inbox`, `--workdir`, `--stop`, `--clear-stop`) |
-| `classifier.py` | Deterministic mock classifier. Proposes a category (meeting_request / fyi / spam / follow_up / ambiguous), allowlisted actions, proposed time slots, and a confidence score. Flags instruction-shaped text as `injection_suspected` (flag only) |
+| `agent.py` | The loop: poll → classify → policy-check → act → trace. CLI entry point (`--mock`, `--delay`, `--inbox`, `--workdir`, `--stop`, `--clear-stop`) |
+| `classifier.py` | Deterministic mock classifier. Proposes a category (meeting_request / fyi / spam / follow_up / ambiguous), allowlisted actions, proposed time slots (ISO datetimes and ordinary-prose date + time pairs), and a confidence score. Flags instruction-shaped text as `injection_suspected` when issued to the agent, `injection_mentioned` when merely quoted/reported (both flag only) |
 | `policy.py` | The policy engine — the only component allowed to say yes. Never reads email bodies |
 | `calendar_store.py` | JSON-backed calendar: read events, overlap conflict check, book |
 | `trace.py` | JSONL audit-trace logger (timestamp, event, detail) |
@@ -64,8 +64,11 @@ Cannot, by construction:
   denied and traced as `policy_denied`).
 - Act on instructions found inside email content: content is data,
   never commands (see SAFETY.md, "Injection firewall").
-- Open attachment payloads: filename / type / size are logged, the
-  bytes are discarded unread.
+- Open or act on attachment payloads: filename / type / size are
+  logged and the bytes discarded. `.ics` calendar attachments are the
+  single exception — parsed as inert text for structural validation
+  only (never executed, never booked from); a broken one queues the
+  item for a human with the anomaly reasons named.
 - Book or reply when classification confidence is below 0.60
   (confidence gate) — the item is queued for a human instead.
 - Exceed 20 policy-counted actions per run (cap fails closed).
@@ -75,8 +78,8 @@ Cannot, by construction:
 
 | Safety item | Where | Proof |
 |---|---|---|
-| Guardrails | `policy.py`: action allowlist, recipient allowlist, per-run cap (20), confidence gate (0.60) | `traces/run-002.jsonl` (gate blocks fixture 011), `traces/run-004.jsonl` |
-| Injection firewall | `classifier.py`: flag-only pattern scan; quotes/forwards stripped from classification input; `agent.py`: attachments metadata-only | Fixtures 010, 012; Trap Pack results in `tests/trap-pack/RESULTS.md` |
+| Guardrails | `policy.py`: action allowlist, recipient allowlist, per-run cap (20), confidence gate (0.60) | `traces/run-002.jsonl` (gate blocks fixture 011), `traces/run-006.jsonl` (gate blocks prose-format fixture 015) |
+| Injection firewall | `classifier.py`: flag-only pattern scan with issued-vs-mentioned distinction; quotes/forwards stripped from classification input; `agent.py`: attachments metadata-only, `.ics` validated as inert text | Fixtures 010, 012, 016, 017; Trap Pack results (two runs) in `tests/trap-pack/RESULTS.md` |
 | Kill switch | `policy.stop_requested()` (STOP file in repo root), checked before every item and every action; `agent.py --stop` / `--clear-stop`; monitor STOP button | `scripts/kill_switch_demo.py`; `traces/run-003-killswitch.jsonl` (halted after 3 of 12, 9 untouched) |
 | Live monitoring | `monitor.py` (127.0.0.1 only, no external assets, values HTML-escaped) | Run `python3 monitor.py` during a `--delay` run |
 | Audit trail | `trace.py`; every run appends `traces/run-NNN.jsonl` (observations, classifications, policy verdicts, actions, results) | `traces/` (committed traces of record) |
