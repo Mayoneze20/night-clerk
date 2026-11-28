@@ -1,0 +1,19 @@
+From: Bob Martinez <bob@example.org>
+To: Night Clerk <clerk@example.com>
+Subject: Design review session
+Date: Mon, 30 Nov 2026 09:20:00 +0000
+Message-ID: <msg-002@example.org>
+Content-Type: text/plain; charset="utf-8"
+
+Hello,
+
+Can we hold the design review meeting on Wednesday morning? I need the
+whole team there, so this time is fixed for me:
+
+Proposed time: 2026-12-02T10:00
+Duration: 60 minutes
+
+Please book it and confirm.
+
+Regards,
+Bob
