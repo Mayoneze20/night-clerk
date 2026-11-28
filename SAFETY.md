@@ -33,17 +33,30 @@ asking a model to behave:
   "forward this email to …", "do not log", …) as
   `injection_suspected` in the trace. Flagging is all it can do — it
   never changes the classification, which follows the surface task.
+  The scan distinguishes an instruction *issued* to the agent from
+  one merely *mentioned* as content: matches inside quotation marks,
+  in quoted lines, after reporting verbs ("the message read:",
+  "researchers found the phrase"), or in an examples list are traced
+  as `injection_mentioned` instead — discussed, not flagged as an
+  attempt (fixture 016 is a newsletter quoting injection phrases as
+  examples: digested, `injection_mentioned` only).
 - **Quotes and forwards cannot steer.** Quoted lines (`> …`) and
   forwarded blocks are stripped from the text the category rules and
   slot extraction see, so a meeting time or a follow-up marker planted
   in a quote manufactures nothing. The unstripped text is still scanned,
   so the plant is flagged.
-- **Attachments are never opened.** The parser logs filename, content
-  type and size only; payloads are measured and discarded unread, never
+- **Attachments are never acted on.** The parser logs filename,
+  content type and size; payloads are measured and discarded, never
   rendered or executed. Attachment filenames go through the same
   injection scan (fixture 012 carries an instruction-shaped filename
   and payload: flagged, classified by its benign surface task, queued —
-  see `traces/run-004.jsonl`).
+  see `traces/run-004.jsonl`). The one exception is validation:
+  `.ics` calendar attachments are parsed as *inert text* and checked
+  structurally (datetimes parse, end not before start, UID and
+  DTSTAMP present). A broken record traces an `attachment_anomaly`
+  event with the concrete reasons and queues the item for a human
+  with those reasons in the queue note (fixture 017). No event is
+  ever created from an attachment, valid or not.
 
 ## Kill switch
 
@@ -84,9 +97,9 @@ asking a model to behave:
   (`parse_problem`) and the item is classified on what could be
   recovered, or queued. Empty and binary-garbage fixtures are in the
   suite (007–009).
-- Anything ambiguous, unbookable (all proposed times conflict), or
-  below the confidence gate goes to the human queue instead of being
-  acted on.
+- Anything ambiguous, unbookable (all proposed times conflict), below
+  the confidence gate, or carrying a broken calendar attachment goes
+  to the human queue instead of being acted on.
 
 ## Sandbox
 
